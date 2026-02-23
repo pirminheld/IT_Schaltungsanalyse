@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FTS Schaltungsanalyse - Optimiert</title>
+    <style>
+        :root {
+            --primary-color: #007bff;
+            --bg-page: #f8f9fa;
+            --wire-off: #adb5bd;
+            --wire-on: #28a745;
+            --text-color: #333;
+        }
+
+        body { font-family: 'Segoe UI', sans-serif; background-color: var(--bg-page); margin: 0; color: var(--text-color); }
+        header { background: white; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .logo-box img { height: 50px; }
+        .container { max-width: 1200px; margin: 1.5rem auto; padding: 0 1rem; }
+        .nav-tabs { display: flex; gap: 5px; border-bottom: 2px solid var(--primary-color); }
+        .tab-btn { padding: 10px 25px; border: none; background: #e9ecef; border-radius: 8px 8px 0 0; cursor: pointer; font-weight: bold; color: #495057; transition: 0.2s; }
+        .tab-btn.active { background: var(--primary-color); color: white; }
+        .content-box { background: white; border-radius: 0 0 12px 12px; padding: 2rem; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        .layout-grid { display: grid; grid-template-columns: 240px 1fr; gap: 2rem; }
+        .controls { background: #f1f3f5; padding: 1.5rem; border-radius: 10px; height: fit-content; position: sticky; top: 20px; }
+        .input-group { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.2rem; }
+        .switch { position: relative; width: 44px; height: 22px; cursor: pointer; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: #ced4da; border-radius: 34px; transition: .3s; }
+        .slider:before { position: absolute; content: ""; height: 16px; width: 16px; left: 3px; bottom: 3px; background: white; border-radius: 50%; transition: .3s; }
+        input:checked + .slider { background: var(--primary-color); }
+        input:checked + .slider:before { transform: translateX(22px); }
+        .circuit-card { border: 1px solid #eee; border-radius: 8px; padding: 1.5rem; margin-bottom: 2rem; position: relative; }
+        .formula-label { font-size: 1.2rem; font-weight: bold; margin-bottom: 1rem; color: var(--primary-color); display: block; }
+        .output-badge { position: absolute; top: 1.5rem; right: 1.5rem; padding: 5px 15px; border-radius: 20px; background: #343a40; color: white; font-weight: bold; }
+        .output-badge.is-on { background: var(--wire-on); }
+        svg { width: 100%; height: auto; display: block; }
+        .wire { stroke: var(--wire-off); stroke-width: 2.5; fill: none; transition: stroke 0.2s; stroke-linecap: round; }
+        .wire.active { stroke: var(--wire-on); stroke-width: 3.5; }
+        .gate { fill: white; stroke: #212529; stroke-width: 2; }
+        .gate-text { font-size: 14px; font-weight: bold; text-anchor: middle; dominant-baseline: central; }
+        .dot { fill: var(--wire-off); transition: fill 0.2s; }
+        .dot.active { fill: var(--wire-on); }
+        .bus-label { font-weight: bold; fill: var(--primary-color); font-size: 16px; text-anchor: middle; }
+        .overline { text-decoration: overline; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div><h2 style="margin:0">FTS Schaltungsanalyse</h2></div>
+    <div class="logo-box"><img src="fts_logo.png" alt="FTS Logo" onerror="this.src='https://via.placeholder.com/120x50?text=FTS+Logo'"></div>
+</header>
+
+<div class="container">
+    <div class="nav-tabs">
+        <button class="tab-btn active" onclick="openTab(event, 'tab-equi')">Äquivalente Schaltungen</button>
+        <button class="tab-btn" onclick="openTab(event, 'tab-dist')">Gemischte Schaltungen</button>
+    </div>
+
+    <div class="content-box">
+        <div class="layout-grid">
+            <div class="controls">
+                <h3 style="margin-top:0">Eingänge</h3>
+                <div class="input-group"><span>A</span><label class="switch"><input type="checkbox" id="inA" onchange="update()"><span class="slider"></span></label></div>
+                <div class="input-group"><span>B</span><label class="switch"><input type="checkbox" id="inB" onchange="update()"><span class="slider"></span></label></div>
+                <div class="input-group"><span>C</span><label class="switch"><input type="checkbox" id="inC" onchange="update()"><span class="slider"></span></label></div>
+            </div>
+
+            <div class="circuit-area">
+                <div id="tab-equi" class="tab-content active">
+                    <div class="circuit-card">
+                        <span class="formula-label">F1.1 = (A ∨ B) ∧ (<span class="overline">A</span> ∨ C)</span>
+                        <div id="out1_1" class="output-badge">0</div>
+                        <svg viewBox="0 0 600 200">
+                            <text x="40" y="20" class="bus-label">A</text><line id="b1_A" x1="40" y1="30" x2="40" y2="180" class="wire" />
+                            <text x="80" y="20" class="bus-label">B</text><line id="b1_B" x1="80" y1="30" x2="80" y2="180" class="wire" />
+                            <text x="120" y="20" class="bus-label">C</text><line id="b1_C" x1="120" y1="30" x2="120" y2="180" class="wire" />
+                            
+                            <circle id="d1_A" cx="40" cy="50" r="4" class="dot" /><polyline id="w1_A" points="40,50 200,50" class="wire" />
+                            <circle id="d1_B" cx="80" cy="75" r="4" class="dot" /><polyline id="w1_B" points="80,75 200,75" class="wire" />
+                            <rect x="200" y="40" width="50" height="50" class="gate" /><text x="225" y="65" class="gate-text">≥1</text>
+                            <line id="L1_1" x1="250" y1="65" x2="350" y2="65" class="wire" />
+
+                            <circle id="d1_An" cx="40" cy="120" r="4" class="dot" /><line id="w1_An" x1="40" y1="120" x2="150" y2="120" class="wire" />
+                            <rect x="150" y="100" width="35" height="40" class="gate" /><text x="167" y="120" class="gate-text">1</text><circle cx="190" cy="120" r="5" fill="white" stroke="black" />
+                            <line id="w1_not" x1="195" y1="120" x2="215" y2="120" class="wire" /> <circle id="d1_C" cx="120" cy="145" r="4" class="dot" /><polyline id="w1_C" points="120,145 215,145" class="wire" />
+                            <rect x="215" y="115" width="50" height="50" class="gate" /><text x="240" y="140" class="gate-text">≥1</text>
+                            <line id="L1_2" x1="265" y1="140" x2="350" y2="140" class="wire" />
+
+                            <rect x="350" y="50" width="60" height="110" class="gate" /><text x="380" y="105" class="gate-text">&</text>
+                            <line id="w1_f" x1="410" y1="105" x2="520" y2="105" class="wire" />
+                        </svg>
+                    </div>
+                    <div class="circuit-card">
+                        <span class="formula-label">F1.2 = (A ∧ C) ∨ (B ∧ <span class="overline">A</span>)</span>
+                        <div id="out1_2" class="output-badge">0</div>
+                        <svg viewBox="0 0 600 200">
+                            <text x="40" y="20" class="bus-label">A</text><line id="b2_A" x1="40" y1="30" x2="40" y2="180" class="wire" />
+                            <text x="80" y="20" class="bus-label">B</text><line id="b2_B" x1="80" y1="30" x2="80" y2="180" class="wire" />
+                            <text x="120" y="20" class="bus-label">C</text><line id="b2_C" x1="120" y1="30" x2="120" y2="180" class="wire" />
+
+                            <circle id="d2_A" cx="40" cy="50" r="4" class="dot" /><polyline id="w2_A" points="40,50 200,50" class="wire" />
+                            <circle id="d2_C" cx="120" cy="75" r="4" class="dot" /><polyline id="w2_C" points="120,75 200,75" class="wire" />
+                            <rect x="200" y="40" width="50" height="50" class="gate" /><text x="225" y="65" class="gate-text">&</text>
+                            <line id="L2_1" x1="250" y1="65" x2="350" y2="65" class="wire" />
+
+                            <circle id="d2_An" cx="40" cy="120" r="4" class="dot" /><line id="w2_An" x1="40" y1="120" x2="150" y2="120" class="wire" />
+                            <rect x="150" y="100" width="35" height="40" class="gate" /><text x="167" y="120" class="gate-text">1</text><circle cx="190" cy="120" r="5" fill="white" stroke="black" />
+                            <line id="w2_not" x1="195" y1="120" x2="215" y2="120" class="wire" />
+
+                            <circle id="d2_B" cx="80" cy="145" r="4" class="dot" /><polyline id="w2_B" points="80,145 215,145" class="wire" />
+                            <rect x="215" y="115" width="50" height="50" class="gate" /><text x="240" y="140" class="gate-text">&</text>
+                            <line id="L2_2" x1="265" y1="140" x2="350" y2="140" class="wire" />
+
+                            <rect x="350" y="50" width="60" height="110" class="gate" /><text x="380" y="105" class="gate-text">≥1</text>
+                            <line id="w2_f" x1="410" y1="105" x2="520" y2="105" class="wire" />
+                        </svg>
+                    </div>
+                </div>
+
+                <div id="tab-dist" class="tab-content">
+                    <div class="circuit-card">
+                        <span class="formula-label">F2.1 = (A ∧ B) ∨ C</span>
+                        <div id="out2_1" class="output-badge">0</div>
+                        <svg viewBox="0 0 600 200">
+                            <text x="40" y="20" class="bus-label">A</text><line id="b3_A" x1="40" y1="30" x2="40" y2="180" class="wire" />
+                            <text x="80" y="20" class="bus-label">B</text><line id="b3_B" x1="80" y1="30" x2="80" y2="180" class="wire" />
+                            <text x="120" y="20" class="bus-label">C</text><line id="b3_C" x1="120" y1="30" x2="120" y2="180" class="wire" />
+                            <circle id="d3_A" cx="40" cy="60" r="4" class="dot" /><polyline id="w3_A" points="40,60 200,60" class="wire" />
+                            <circle id="d3_B" cx="80" cy="85" r="4" class="dot" /><polyline id="w3_B" points="80,85 200,85" class="wire" />
+                            <rect x="200" y="50" width="50" height="50" class="gate" /><text x="225" y="75" class="gate-text">&</text>
+                            <line id="L3_1" x1="250" y1="75" x2="350" y2="75" class="wire" />
+                            <circle id="d3_C" cx="120" cy="140" r="4" class="dot" /><polyline id="w3_C" points="120,140 350,140" class="wire" />
+                            <rect x="350" y="60" width="60" height="100" class="gate" /><text x="380" y="110" class="gate-text">≥1</text>
+                            <line id="w3_f" x1="410" y1="110" x2="520" y2="110" class="wire" />
+                        </svg>
+                    </div>
+                    <div class="circuit-card">
+                        <span class="formula-label">F2.2 = A ∧ (B ∨ C)</span>
+                        <div id="out2_2" class="output-badge">0</div>
+                        <svg viewBox="0 0 600 200">
+                            <text x="40" y="20" class="bus-label">A</text><line id="b4_A" x1="40" y1="30" x2="40" y2="180" class="wire" />
+                            <text x="80" y="20" class="bus-label">B</text><line id="b4_B" x1="80" y1="30" x2="80" y2="180" class="wire" />
+                            <text x="120" y="20" class="bus-label">C</text><line id="b4_C" x1="120" y1="30" x2="120" y2="180" class="wire" />
+                            <circle id="d4_B" cx="80" cy="60" r="4" class="dot" /><polyline id="w4_B" points="80,60 200,60" class="wire" />
+                            <circle id="d4_C" cx="120" cy="85" r="4" class="dot" /><polyline id="w4_C" points="120,85 200,85" class="wire" />
+                            <rect x="200" y="50" width="50" height="50" class="gate" /><text x="225" y="75" class="gate-text">≥1</text>
+                            <line id="L4_1" x1="250" y1="75" x2="350" y2="75" class="wire" />
+                            <circle id="d4_A" cx="40" cy="140" r="4" class="dot" /><polyline id="w4_A" points="40,140 350,140" class="wire" />
+                            <rect x="350" y="60" width="60" height="100" class="gate" /><text x="380" y="110" class="gate-text">&</text>
+                            <line id="w4_f" x1="410" y1="110" x2="520" y2="110" class="wire" />
+                        </svg>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function openTab(evt, tabName) {
+        let content = document.getElementsByClassName("tab-content");
+        for (let i = 0; i < content.length; i++) content[i].classList.remove("active");
+        let buttons = document.getElementsByClassName("tab-btn");
+        for (let i = 0; i < buttons.length; i++) buttons[i].classList.remove("active");
+        document.getElementById(tabName).classList.add("active");
+        evt.currentTarget.classList.add("active");
+    }
+
+    function setSig(id, state) {
+        const el = document.getElementById(id);
+        if(el) state ? el.classList.add('active') : el.classList.remove('active');
+    }
+
+    function update() {
+        const A = document.getElementById('inA').checked;
+        const B = document.getElementById('inB').checked;
+        const C = document.getElementById('inC').checked;
+
+        const t1_or1 = A || B; const t1_notA = !A; const t1_or2 = t1_notA || C;
+        const f1_1 = t1_or1 && t1_or2;
+        const t1_and1 = A && C; const t1_and2 = B && t1_notA;
+        const f1_2 = t1_and1 || t1_and2;
+
+        [1,2].forEach(n => { setSig(`b${n}_A`, A); setSig(`b${n}_B`, B); setSig(`b${n}_C`, C); });
+        setSig('d1_A', A); setSig('w1_A', A); setSig('d1_B', B); setSig('w1_B', B); setSig('L1_1', t1_or1);
+        setSig('d1_An', A); setSig('w1_An', A); setSig('w1_not', t1_notA); setSig('d1_C', C); setSig('w1_C', C); setSig('L1_2', t1_or2); setSig('w1_f', f1_1);
+        setSig('d2_A', A); setSig('w2_A', A); setSig('d2_C', C); setSig('w2_C', C); setSig('L2_1', t1_and1);
+        setSig('d2_An', A); setSig('w2_An', A); setSig('w2_not', t1_notA); setSig('d2_B', B); setSig('w2_B', B); setSig('L2_2', t1_and2); setSig('w2_f', f1_2);
+        
+        document.getElementById('out1_1').innerText = f1_1?1:0; f1_1 ? document.getElementById('out1_1').classList.add('is-on') : document.getElementById('out1_1').classList.remove('is-on');
+        document.getElementById('out1_2').innerText = f1_2?1:0; f1_2 ? document.getElementById('out1_2').classList.add('is-on') : document.getElementById('out1_2').classList.remove('is-on');
+
+        const t2_and = A && B; const f2_1 = t2_and || C;
+        const t2_or = B || C; const f2_2 = A && t2_or;
+
+        [3,4].forEach(n => { setSig(`b${n}_A`, A); setSig(`b${n}_B`, B); setSig(`b${n}_C`, C); });
+        setSig('d3_A', A); setSig('w3_A', A); setSig('d3_B', B); setSig('w3_B', B); setSig('L3_1', t2_and); setSig('d3_C', C); setSig('w3_C', C); setSig('w3_f', f2_1);
+        setSig('d4_B', B); setSig('w4_B', B); setSig('d4_C', C); setSig('w4_C', C); setSig('L4_1', t2_or); setSig('d4_A', A); setSig('w4_A', A); setSig('w4_f', f2_2);
+
+        document.getElementById('out2_1').innerText = f2_1?1:0; f2_1 ? document.getElementById('out2_1').classList.add('is-on') : document.getElementById('out2_1').classList.remove('is-on');
+        document.getElementById('out2_2').innerText = f2_2?1:0; f2_2 ? document.getElementById('out2_2').classList.add('is-on') : document.getElementById('out2_2').classList.remove('is-on');
+    }
+    update();
+</script>
+</body>
+</html>
